@@ -48,4 +48,4 @@ async function remove(id, user) {
   await questionSetRepository.remove(questionSet);
 }
 
-module.exports = { list, get, create, update, remove, findOrFail, findOwned };
+module.exports = { list, get, create, update, remove, findOrFail, findOwned, isOwner };

@@ -16,4 +16,7 @@ router.get('/:id', rules.idParam, validate, controller.get);
 router.patch('/:id', rules.updateRules, validate, controller.update);
 router.delete('/:id', rules.idParam, validate, controller.remove);
 
+// The clues of a set.
+router.use('/:id/clues', require('./clue.routes'));
+
 module.exports = router;
