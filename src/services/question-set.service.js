@@ -29,8 +29,18 @@ function list(user, options) {
   return questionSetRepository.findPage({ hostId, ...options });
 }
 
-function get(id, user) {
-  return findOwned(id, user);
+// With include "clues" the set and its clues come in one query. The owner rule still applies.
+async function get(id, user, include) {
+  const questionSet = include === 'clues'
+    ? await questionSetRepository.findByIdWithClues(id)
+    : await questionSetRepository.findById(id);
+  if (!questionSet) {
+    throw notFound('QUESTION_SET_NOT_FOUND', `No question set has the id ${id}.`);
+  }
+  if (!isOwner(questionSet, user)) {
+    throw forbidden('This question set belongs to another host.');
+  }
+  return questionSet;
 }
 
 // Rule: the owner is the caller. A client never chooses it.

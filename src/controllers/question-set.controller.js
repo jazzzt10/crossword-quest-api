@@ -1,6 +1,7 @@
 // Thin: read the validated input, call one service function, pick the status.
 const { matchedData } = require('express-validator');
 const questionSetService = require('../services/question-set.service');
+const { toJson: clueToJson } = require('./clue.controller');
 const { envelope } = require('../utils/paginate');
 
 // Only these fields leave the API.
@@ -21,9 +22,11 @@ async function list(req, res) {
 }
 
 async function get(req, res) {
-  const { id } = matchedData(req, { locations: ['params'] });
-  const questionSet = await questionSetService.get(id, req.user);
-  res.status(200).json(toJson(questionSet));
+  const { id, include } = matchedData(req, { locations: ['params', 'query'] });
+  const questionSet = await questionSetService.get(id, req.user, include);
+  const json = toJson(questionSet);
+  if (include === 'clues') json.clues = questionSet.clues.map(clueToJson);
+  res.status(200).json(json);
 }
 
 async function create(req, res) {

@@ -16,6 +16,12 @@ const idParam = [
     .toInt(),
 ];
 
+// ?include=clues adds the clues of the set to the answer.
+const getRules = [
+  ...idParam,
+  query('include').optional().isIn(['clues']).withMessage('include must be clues'),
+];
+
 // ?page, ?limit, ?sort, ?order and the search word ?q.
 // sort may only name one of these two columns, so nobody can sort by something else.
 const listRules = [
@@ -28,4 +34,4 @@ const listRules = [
 const createRules = [name()];
 const updateRules = [...idParam, name()];
 
-module.exports = { idParam, listRules, createRules, updateRules };
+module.exports = { idParam, getRules, listRules, createRules, updateRules };

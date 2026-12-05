@@ -1,6 +1,6 @@
 // The only file that queries question_sets. No rules here.
 const { Op } = require('sequelize');
-const { QuestionSet } = require('../models');
+const { QuestionSet, Clue } = require('../models');
 const { toOffset } = require('../utils/paginate');
 
 // One page of sets, with the total. hostId null means every host (an admin).
@@ -23,6 +23,15 @@ function findById(id) {
   return QuestionSet.findByPk(id);
 }
 
+// The set and its clues in ONE query. Reading the clues of each set in a loop
+// would run one query per set (the N+1 problem).
+function findByIdWithClues(id) {
+  return QuestionSet.findByPk(id, {
+    include: [{ model: Clue, as: 'clues' }],
+    order: [[{ model: Clue, as: 'clues' }, 'clue_id', 'ASC']],
+  });
+}
+
 // Locks the row until the transaction ends. Nobody else can change it meanwhile.
 function findByIdForUpdate(id, transaction) {
   return QuestionSet.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
@@ -40,4 +49,4 @@ function remove(questionSet) {
   return questionSet.destroy();
 }
 
-module.exports = { findPage, findById, findByIdForUpdate, create, update, remove };
+module.exports = { findPage, findById, findByIdWithClues, findByIdForUpdate, create, update, remove };
