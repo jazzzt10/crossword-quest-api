@@ -23,6 +23,11 @@ function findById(id) {
   return QuestionSet.findByPk(id);
 }
 
+// Locks the row until the transaction ends. Nobody else can change it meanwhile.
+function findByIdForUpdate(id, transaction) {
+  return QuestionSet.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
+}
+
 function create(data) {
   return QuestionSet.create(data);
 }
@@ -35,4 +40,4 @@ function remove(questionSet) {
   return questionSet.destroy();
 }
 
-module.exports = { findPage, findById, create, update, remove };
+module.exports = { findPage, findById, findByIdForUpdate, create, update, remove };
