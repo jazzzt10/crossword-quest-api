@@ -24,10 +24,9 @@ async function findOwned(id, user) {
 }
 
 // An admin sees every set. A host sees their own.
-function list(user) {
-  return user.role === 'ADMIN'
-    ? questionSetRepository.findAll()
-    : questionSetRepository.findAllByHost(user.user_id);
+function list(user, options) {
+  const hostId = user.role === 'ADMIN' ? null : user.user_id;
+  return questionSetRepository.findPage({ hostId, ...options });
 }
 
 function get(id, user) {
@@ -49,4 +48,4 @@ async function remove(id, user) {
   await questionSetRepository.remove(questionSet);
 }
 
-module.exports = { list, get, create, update, remove };
+module.exports = { list, get, create, update, remove, findOrFail, findOwned };

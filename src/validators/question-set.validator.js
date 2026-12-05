@@ -1,5 +1,6 @@
 // What a well-formed request looks like. Rules come from the data dictionary.
-const { body, param } = require('express-validator');
+const { body, param, query } = require('express-validator');
+const { pageRules, sortRules } = require('./list.validator');
 
 const name = () => body('name')
   .exists().withMessage('name is required')
@@ -15,7 +16,16 @@ const idParam = [
     .toInt(),
 ];
 
+// ?page, ?limit, ?sort, ?order and the search word ?q.
+// sort may only name one of these two columns, so nobody can sort by something else.
+const listRules = [
+  ...pageRules,
+  ...sortRules(['name', 'created_at']),
+  query('q').optional().isString().withMessage('q must be text').bail()
+    .trim().isLength({ max: 100 }).withMessage('q must be at most 100 characters long'),
+];
+
 const createRules = [name()];
 const updateRules = [...idParam, name()];
 
-module.exports = { idParam, createRules, updateRules };
+module.exports = { idParam, listRules, createRules, updateRules };
