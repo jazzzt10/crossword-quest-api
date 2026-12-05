@@ -1,6 +1,10 @@
 // The rules: who may do what. No req, no res, no queries here.
+const fs = require('fs/promises');
+const path = require('path');
 const questionSetRepository = require('../repositories/question-set.repository');
 const { notFound, forbidden } = require('../errors/app-error');
+
+const COVERS_DIR = path.join(__dirname, '..', '..', 'uploads', 'covers');
 
 async function findOrFail(id) {
   const questionSet = await questionSetRepository.findById(id);
@@ -58,4 +62,24 @@ async function remove(id, user) {
   await questionSetRepository.remove(questionSet);
 }
 
-module.exports = { list, get, create, update, remove, findOrFail, findOwned, isOwner };
+// Removes a picture from the disk. A file that is already gone is not a problem.
+function removeFile(filename) {
+  return fs.unlink(path.join(COVERS_DIR, path.basename(filename))).catch(() => {});
+}
+
+// Rule: a set has one cover. A new picture replaces the old one, and the old file is deleted.
+// If saving fails, the new file is deleted too, so no picture is left without a row.
+async function setCover(questionSet, filename) {
+  const previous = questionSet.cover;
+  let updated;
+  try {
+    updated = await questionSetRepository.update(questionSet, { cover: `/uploads/covers/${filename}` });
+  } catch (error) {
+    await removeFile(filename);
+    throw error;
+  }
+  if (previous) await removeFile(previous);
+  return updated;
+}
+
+module.exports = { list, get, create, update, remove, setCover, findOrFail, findOwned, isOwner };

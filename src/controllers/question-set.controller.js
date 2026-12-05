@@ -42,10 +42,16 @@ async function update(req, res) {
   res.status(200).json(toJson(questionSet));
 }
 
+// The upload middleware already saved the picture. req.questionSet was read by ownsQuestionSet.
+async function uploadCover(req, res) {
+  const questionSet = await questionSetService.setCover(req.questionSet, req.file.filename);
+  res.status(200).json(toJson(questionSet));
+}
+
 async function remove(req, res) {
   const { id } = matchedData(req, { locations: ['params'] });
   await questionSetService.remove(id, req.user);
   res.status(204).end();
 }
 
-module.exports = { list, get, create, update, remove, toJson };
+module.exports = { list, get, create, update, remove, uploadCover, toJson };
