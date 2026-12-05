@@ -15,8 +15,7 @@ One entry per milestone, written the week you did it. Newest at the bottom.
 - Changes to my design set: users gets a password_hash column. The endpoint table gains /auth/register, /auth/login, /auth/me, /users and /users/:id/role, and X-Demo-User no longer works.
 - What I would explain to a classmate: A 401 means the server does not know who you are: there is no token, the token was changed, or the login was wrong. A 403 means the server knows who you are, but your role is not allowed to do this. In my API, a call with no token to GET /users gets 401, but a player with a valid token gets 403, because only an ADMIN may list the accounts.
 
-AI tools: I used an AI assistant (Claude) to explain the kit and to help me write the code and the Postman collection, step by step. I copied the kit files into my repository, installed the packages, made my own JWT secret in .env, ran db:reset and newman, and ran the Week 12 check on my own computer (37 passed). I read every file and I can explain it.
-
+AI tools: I used an AI assistant (Claude) to explain the kit and to help me write the code and the Postman collection, step by step. I copied the kit files into my repository, installed the packages, made my own JWT secret in .env, ran db:reset and newman, and ran the Week 12 check on my own computer (37 passed).I am going through every file so I can explain it in the validation session.
 ## M2 · The question bank
 
 ## M3 · Gameplay
