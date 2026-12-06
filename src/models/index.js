@@ -33,5 +33,8 @@ GameSession.belongsTo(CrosswordGrid, { foreignKey: 'grid_id' });
 GameSession.hasMany(Player, { foreignKey: 'session_id' });
 Player.belongsTo(GameSession, { foreignKey: 'session_id' });
 Player.belongsTo(User, { foreignKey: 'user_id' });
+const Clue = require('./clue')(sequelize, DataTypes);
+QuestionSet.hasMany(Clue, { foreignKey: 'set_id', as: 'clues' });
+Clue.belongsTo(QuestionSet, { foreignKey: 'set_id' });
 
-module.exports = { sequelize, Sequelize, DataTypes, User, QuestionSet, CrosswordGrid, GameSession, Player };
+module.exports = { sequelize, Sequelize, DataTypes, User, QuestionSet, CrosswordGrid, GameSession, Player, Clue };

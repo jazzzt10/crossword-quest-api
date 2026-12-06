@@ -18,4 +18,9 @@ function update(session, changes) {
   return session.update(changes);
 }
 
-module.exports = { findByCode, createWithGrid, update };
+// How many games used this question set.
+function countBySet(setId, transaction) {
+  return GameSession.count({ where: { set_id: setId }, transaction });
+}
+
+module.exports = { findByCode, createWithGrid, update, countBySet };

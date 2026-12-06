@@ -36,4 +36,9 @@ module.exports = {
     code: 'EMAIL_TAKEN',
     message: 'An account with that email already exists.',
   },
+    uq_clue_position: {
+    status: 409,
+    code: 'CLUE_POSITION_TAKEN',
+    message: 'Another clue of this set already starts in that cell in the same direction.',
+  },
 };
