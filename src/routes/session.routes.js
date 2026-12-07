@@ -5,6 +5,7 @@ const validate = require('../middlewares/validate');
 const rules = require('../validators/session.validator');
 const sessionController = require('../controllers/session.controller');
 const playerController = require('../controllers/player.controller');
+const playController = require('../controllers/play.controller');
 
 const router = Router();
 
@@ -15,5 +16,8 @@ router.patch('/:code', requireUser('HOST', 'ADMIN'), rules.statusRules, validate
 // Players are a part of a session, so their URLs sit under it.
 router.post('/:code/players', requireUser(), rules.joinRules, validate, playerController.join);
 router.get('/:code/players', rules.codeParam, validate, playerController.list);
+
+// Gameplay: the board of a running game, without the answers.
+router.get('/:code/clues', requireUser(), rules.codeParam, validate, playController.clues);
 
 module.exports = router;
