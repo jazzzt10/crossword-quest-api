@@ -4,6 +4,7 @@ const gameInfo = require('../config/game-info');
 const sessionRepository = require('../repositories/session.repository');
 const playerRepository = require('../repositories/player.repository');
 const questionSetRepository = require('../repositories/question-set.repository');
+const clueRepository = require('../repositories/clue.repository');
 const { notFound, forbidden, conflict } = require('../errors/app-error');
 const { constraintOf } = require('../errors/db-errors');
 
@@ -72,6 +73,10 @@ async function changeStatus(code, status, user) {
   }
 
   if (status === 'PLAYING') {
+    // Rule: a game with no clues cannot be played.
+    if ((await clueRepository.countBySet(session.set_id)) === 0) {
+      throw conflict('SET_HAS_NO_CLUES', 'This question set has no clues yet, so the game cannot start.');
+    }
     const seats = await playerRepository.countBySession(session.session_id);
     if (seats < gameInfo.min_players) {
       throw conflict('NOT_ENOUGH_PLAYERS', `At least ${gameInfo.min_players} players must join before the game can start.`);

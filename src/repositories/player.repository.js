@@ -26,4 +26,11 @@ function create(data) {
   return Player.create(data);
 }
 
-module.exports = { findSeat, countBySession, findColorsInUse, listBySession, create };
+// score = score + points, done by the database itself inside the transaction.
+// Two answers at the same moment can never overwrite each other's points.
+async function addScore(player, points, transaction) {
+  await player.increment('score', { by: points, transaction });
+  return player.reload({ transaction });
+}
+
+module.exports = { findSeat, countBySession, findColorsInUse, listBySession, create, addScore };
