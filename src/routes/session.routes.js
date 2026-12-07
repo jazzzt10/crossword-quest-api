@@ -17,7 +17,8 @@ router.patch('/:code', requireUser('HOST', 'ADMIN'), rules.statusRules, validate
 router.post('/:code/players', requireUser(), rules.joinRules, validate, playerController.join);
 router.get('/:code/players', rules.codeParam, validate, playerController.list);
 
-// Gameplay: the board of a running game, without the answers.
+// Gameplay: the board of a running game without the answers, and the answers of the players.
 router.get('/:code/clues', requireUser(), rules.codeParam, validate, playController.clues);
+router.post('/:code/answers', requireUser(), rules.answerRules, validate, playController.answer);
 
 module.exports = router;

@@ -26,4 +26,16 @@ async function clues(req, res) {
   });
 }
 
-module.exports = { clues };
+// 201 Created when the word was right (a solved word was saved). 200 OK when it was wrong (nothing saved).
+async function answer(req, res) {
+  const { code, clue_id: clueId, answer: text } = matchedData(req, { locations: ['params', 'body'] });
+  const result = await playService.answer(code, clueId, text, req.user);
+  res.status(result.correct ? 201 : 200).json({
+    correct: result.correct,
+    clue_id: Number(result.clueId),
+    points_awarded: result.points,
+    score: result.score,
+  });
+}
+
+module.exports = { clues, answer };
