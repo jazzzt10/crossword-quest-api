@@ -15,6 +15,15 @@ function findPage({ setId, sort = 'clue_id', order = 'asc', page, limit }) {
   });
 }
 
+// Every clue of a set, in order. A game reads them all at once.
+function findAllBySet(setId) {
+  return Clue.findAll({ where: { set_id: setId }, order: [['clue_id', 'ASC']] });
+}
+
+function countBySet(setId) {
+  return Clue.count({ where: { set_id: setId } });
+}
+
 function findInSet(setId, clueId, transaction) {
   return Clue.findOne({ where: { set_id: setId, clue_id: clueId }, transaction });
 }
@@ -31,4 +40,4 @@ function remove(clue, transaction) {
   return clue.destroy({ transaction });
 }
 
-module.exports = { inTransaction, findPage, findInSet, create, update, remove };
+module.exports = { inTransaction, findPage, findAllBySet, countBySet, findInSet, create, update, remove };

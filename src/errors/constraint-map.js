@@ -41,4 +41,9 @@ module.exports = {
     code: 'CLUE_POSITION_TAKEN',
     message: 'Another clue of this set already starts in that cell in the same direction.',
   },
+    unique_session_clue: {
+    status: 409,
+    code: 'CLUE_ALREADY_SOLVED',
+    message: 'Another player already solved this clue in this game.',
+  },
 };
