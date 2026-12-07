@@ -1,6 +1,7 @@
 // The rules of playing a game. No req, no res, no queries here.
 const sessionService = require('./session.service');
 const { pointsFor } = require('./scoring');
+const { rankPlayers } = require('./ranking');
 const playerRepository = require('../repositories/player.repository');
 const clueRepository = require('../repositories/clue.repository');
 const solvedWordRepository = require('../repositories/solved-word.repository');
@@ -85,5 +86,22 @@ async function answer(code, clueId, givenText, user) {
     return { correct: true, clueId: clue.clue_id, points, score: updated.score };
   });
 }
+// The ranking of a game. Anyone may read it; it holds nicknames and scores only.
+async function leaderboard(code, limit = 10) {
+  const session = await sessionService.findOrFail(code);
+  const players = await playerRepository.listBySession(session.session_id);
+  const solved = await solvedWordRepository.findBySession(session.session_id);
 
-module.exports = { listClues, answer, requireParticipant, requireRunning };
+  const solvedBy = new Map();
+  solved.forEach((s) => solvedBy.set(Number(s.player_id), (solvedBy.get(Number(s.player_id)) || 0) + 1));
+
+  const ranked = rankPlayers(players.map((p) => ({
+    nickname: p.nickname,
+    player_color: p.player_color,
+    score: p.score,
+    wordsSolved: solvedBy.get(Number(p.player_id)) || 0,
+  })));
+  return { rows: ranked.slice(0, limit), total: ranked.length, limit };
+}
+
+module.exports = { listClues, answer, leaderboard, requireParticipant, requireRunning };

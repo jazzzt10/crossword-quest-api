@@ -21,4 +21,7 @@ router.get('/:code/players', rules.codeParam, validate, playerController.list);
 router.get('/:code/clues', requireUser(), rules.codeParam, validate, playController.clues);
 router.post('/:code/answers', requireUser(), rules.answerRules, validate, playController.answer);
 
+// The ranking is public, like the list of players.
+router.get('/:code/leaderboard', rules.leaderboardRules, validate, playController.leaderboard);
+
 module.exports = router;

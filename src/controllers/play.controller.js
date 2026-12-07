@@ -38,4 +38,20 @@ async function answer(req, res) {
   });
 }
 
-module.exports = { clues, answer };
+// Shared ranks: players with the same score get the same rank.
+async function leaderboard(req, res) {
+  const { code, limit } = matchedData(req, { locations: ['params', 'query'] });
+  const result = await playService.leaderboard(code, limit);
+  res.status(200).json({
+    data: result.rows.map((row) => ({
+      rank: row.rank,
+      nickname: row.nickname,
+      player_color: row.player_color,
+      score: row.score,
+      words_solved: row.wordsSolved,
+    })),
+    meta: { limit: result.limit, total: result.total },
+  });
+}
+
+module.exports = { clues, answer, leaderboard };

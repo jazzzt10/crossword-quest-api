@@ -1,5 +1,5 @@
 // What a well-formed request looks like. Rules come from the data dictionary.
-const { body, param } = require('express-validator');
+const { body, param, query } = require('express-validator');
 
 // Six digits, and it does not start with 0.
 const codeParam = param('code')
@@ -47,4 +47,12 @@ const answerRules = [
     .matches(/^[A-Za-z]{1,10}$/).withMessage('answer must be 1 to 10 letters, A to Z only'),
 ];
 
-module.exports = { codeParam, createRules, statusRules, joinRules, answerRules };
+// ?limit= says how many players the leaderboard shows. 10 when it is not given.
+const leaderboardRules = [
+  codeParam,
+  query('limit').optional()
+    .isInt({ min: 1, max: 50 }).withMessage('limit must be a whole number from 1 to 50')
+    .toInt(),
+];
+
+module.exports = { codeParam, createRules, statusRules, joinRules, answerRules, leaderboardRules };
