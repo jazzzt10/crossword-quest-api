@@ -10,6 +10,8 @@ const settings = {
   port: env.db.port,
   dialect: 'postgres',
   logging: false,
+  // Some hosted databases only accept an encrypted connection (DB_SSL=true).
+  ...(env.db.ssl ? { dialectOptions: { ssl: { require: true, rejectUnauthorized: false } } } : {}),
   // Track seeders in a table, the same way migrations are tracked,
   // so running "db:seed:all" twice does not insert the data twice.
   seederStorage: 'sequelize',
