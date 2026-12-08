@@ -17,6 +17,7 @@ This is my own build of my group's game concept. Every commit in this repository
 | Database | PostgreSQL 16 or newer |
 | ORM and migrations | Sequelize 6 with sequelize-cli |
 | Passwords and login | bcryptjs and jsonwebtoken |
+| Picture uploads | multer |
 
 ## Setup
 
@@ -76,26 +77,37 @@ Base URL: `http://localhost:3001/api/v1`
 | GET | /auth/me | The account of the token | Any logged-in account | 200 |
 | GET | /users | List every account | ADMIN | 200 |
 | PATCH | /users/:id/role | Change the role of an account (not your own) | ADMIN | 200 (409 for your own account) |
-| GET | /question-sets | List my question sets (an admin sees all) | HOST, ADMIN | 200 |
+| GET | /question-sets | List my question sets (an admin sees all). Paged: `?page`, `?limit`; search `?q`; `?sort` (name or created_at) and `?order` | HOST, ADMIN | 200 as `{ data, meta }` |
 | POST | /question-sets | Create a question set; the caller becomes the owner | HOST, ADMIN | 201 |
-| GET | /question-sets/:id | Read one question set | Owner, ADMIN | 200 |
+| GET | /question-sets/:id | Read one question set. `?include=clues` adds its clues in one query | Owner, ADMIN | 200 |
 | PATCH | /question-sets/:id | Rename a question set | Owner, ADMIN | 200 |
 | DELETE | /question-sets/:id | Delete a question set that no game has used | Owner, ADMIN | 204 (409 if a game used it) |
+| PUT | /question-sets/:id/cover | Upload one PNG or JPEG picture up to 1 MB as the cover; the server names the file and deletes the old picture | Owner, ADMIN | 200 (400 wrong type, 413 too big) |
+| GET | /question-sets/:id/clues | List the clues of a set, paged, sorted by `answer_length`, `direction`, `start_row` or `start_col` | Owner, ADMIN | 200 as `{ data, meta }` |
+| POST | /question-sets/:id/clues | Add a clue; the server capitalizes the answer and counts its letters | Owner, ADMIN | 201 |
+| PATCH | /question-sets/:id/clues/:clueId | Change a clue | Owner, ADMIN | 200 |
+| DELETE | /question-sets/:id/clues/:clueId | Delete a clue | Owner, ADMIN | 204 |
 | POST | /sessions | Start a game from a question set; the server makes the six-digit code | HOST, ADMIN | 201 |
 | GET | /sessions/:code | Read a game and its player count | Anyone | 200 |
 | PATCH | /sessions/:code | Move a game WAITING, then PLAYING, then FINISHED | The game's host, ADMIN | 200 |
 | POST | /sessions/:code/players | Join with a nickname; joining again returns the same seat | Any logged-in account | 201 first time, 200 rejoin |
 | GET | /sessions/:code/players | List the players (nickname, color, score) | Anyone | 200 |
+| GET | /sessions/:code/clues | The board of a running game: each clue with the length of its answer and who solved it, never the answer | A seated player, the host, ADMIN | 200 (409 when the game is not PLAYING) |
+| POST | /sessions/:code/answers | Answer one clue with `clue_id` and `answer`; the server decides the points | A seated player | 201 for a right word, 200 for a wrong word |
+| GET | /sessions/:code/leaderboard | The ranking of the game, with shared ranks. `?limit` is 1 to 50, 10 when not given | Anyone | 200 |
+
+The cover pictures are served at `GET /uploads/covers/<file>`, outside `/api/v1`.
 
 Every error answers with the same shape: `{ "error": { "code": "...", "message": "..." } }`.
 
 | Status | Codes |
 |---|---|
-| 400 | VALIDATION_FAILED, INVALID_JSON, INVALID_SINCE |
+| 400 | VALIDATION_FAILED, INVALID_JSON, INVALID_SINCE, CLUE_OUT_OF_GRID, INVALID_FILE_TYPE, COVER_REQUIRED |
 | 401 | AUTH_REQUIRED, INVALID_TOKEN, INVALID_CREDENTIALS, HUB_KEY_REQUIRED |
 | 403 | FORBIDDEN |
-| 404 | NOT_FOUND, USER_NOT_FOUND, QUESTION_SET_NOT_FOUND, SESSION_NOT_FOUND |
-| 409 | SCHOOL_ID_TAKEN, EMAIL_TAKEN, CANNOT_CHANGE_OWN_ROLE, QUESTION_SET_NAME_TAKEN, QUESTION_SET_IN_USE, NICKNAME_TAKEN, NOT_ENOUGH_PLAYERS, SESSION_NOT_JOINABLE, SESSION_ENDED, SESSION_FULL, INVALID_STATUS_CHANGE |
+| 404 | NOT_FOUND, USER_NOT_FOUND, QUESTION_SET_NOT_FOUND, CLUE_NOT_FOUND, SESSION_NOT_FOUND |
+| 409 | SCHOOL_ID_TAKEN, EMAIL_TAKEN, CANNOT_CHANGE_OWN_ROLE, QUESTION_SET_NAME_TAKEN, QUESTION_SET_IN_USE, QUESTION_SET_FROZEN, CLUE_POSITION_TAKEN, NICKNAME_TAKEN, NOT_ENOUGH_PLAYERS, SET_HAS_NO_CLUES, SESSION_NOT_JOINABLE, SESSION_ENDED, SESSION_FULL, SESSION_NOT_RUNNING, INVALID_STATUS_CHANGE, CLUE_ALREADY_SOLVED |
+| 413 | FILE_TOO_LARGE |
 
 ## Demo accounts
 
@@ -111,20 +123,38 @@ All demo data is fictitious. School IDs start with 2099 and emails end in `.test
 | 2099-1003 | PLAYER | Pao Garcia |
 | 2099-1004 | PLAYER | Bea Lopez (never joins a game, on purpose) |
 
+## How a game is played
+
+1. A host starts a game from a question set (`POST /sessions`) and shares the six-digit code.
+2. Players log in and join with a nickname (`POST /sessions/:code/players`). A game needs at least 2 players and has at most 6.
+3. The host starts the game (`PATCH`, status `PLAYING`). A set with no clues cannot be played.
+4. Players read the board (`GET /sessions/:code/clues`) and answer a clue with its `clue_id` and the word (`POST /sessions/:code/answers`).
+5. The host finishes the game (`FINISHED`). It then appears in `/results` and no one can answer any more.
+
+A clue can be solved once per game: the first right answer wins, and the second player gets `409 CLUE_ALREADY_SOLVED`. A wrong word is not saved, so the player may try again.
+
+## Scoring
+
+The server measures the time from the start of the game and decides the points; the client never sends time or points. A right word earns 10 points for each letter, times a speed bonus that falls from 1.5 at the start of the game to 1.0 after 10 minutes. For example, a 7-letter word solved at once earns 105 points, and 70 points after 10 minutes. Players with the same score share a rank: scores 100, 85, 85 and 40 get the ranks 1, 2, 2 and 4.
+
 ## What "completed" means in my game
 
 A player completed a game if they solved at least one word in it (at least one row for that player in `solved_words`). Crossword Quest is a free-for-all, so no player solves every clue.
 
 ## Game statuses
 
-A game moves only forward: `WAITING` (players may join), `PLAYING` (the game runs), `FINISHED` (the game is over and appears in `/results`). A game needs at least 2 players before it can start, and has at most 6.
+A game moves only forward: `WAITING` (players may join), `PLAYING` (the game runs), `FINISHED` (the game is over and appears in `/results`).
+
+## Question sets and clues
+
+A host owns question sets, and each set holds clues. A clue has a direction (`ACROSS` or `DOWN`), a start cell, a text and an answer of 2 to 10 letters. The server keeps the answer in capitals and counts its letters. The grid is 10 by 10, so an answer must fit inside it, and two clues cannot start in the same cell in the same direction. When a game has used a question set, the set is frozen: its clues can no longer change.
 
 ## Tables
 
 In the order of the migrations:
 
 1. `users`: every account, with a role (PLAYER, HOST or ADMIN) and a bcrypt password hash.
-2. `question_sets`: a named set of clues, owned by a host (`host_id`).
+2. `question_sets`: a named set of clues, owned by a host (`host_id`), with an optional cover picture.
 3. `clues`: one crossword clue and its answer, in a question set.
 4. `crossword_grids`: the grid of one game.
 5. `game_sessions`: one game, with its join code, status and timestamps.
@@ -145,12 +175,12 @@ In the order of the migrations:
 
 ## Testing with Postman
 
-The collection is in `postman/crossword-quest-week11.postman_collection.json`: 90 requests in four folders (log in, accounts, question sets, and sessions and players). The first folder logs in the demo accounts and saves their tokens, so run the whole collection from the top.
+The collection is in `postman/crossword-quest-week11.postman_collection.json`: 178 requests in six folders (log in, accounts, question sets, the question bank, sessions and players, and a whole game played to the end). The first folder logs in the demo accounts and saves their tokens, so run the whole collection from the top, from the root of the project (the upload requests read the pictures in `postman/fixtures`).
 
 ```
 npm run db:reset
 npm start
-npx newman run postman/crossword-quest-week11.postman_collection.json
+npx newman run postman/crossword-quest-week11.postman_collection.json --env-var "hubKey=<the HUB_API_KEY of your .env>"
 ```
 
-All 90 requests and 187 assertions pass.
+The last requests read `/results` with the Hub key, so give newman the key that is in your `.env`.
