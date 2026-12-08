@@ -29,6 +29,17 @@ AI tools: I used an AI assistant (Claude) to explain the kit and to help me writ
 - What I would explain to a classmate: If I read the clues of every set in a loop, the database runs one query for each set, and that is slow. With include, Sequelize reads the set and its clues together in one query. 
 
 ## M3 · Gameplay
+- Dates worked: Dec 7 to Dec 8, 2026 · Time spent: 3 hours
+- Goal: Let seated players answer the clues of a running game, with the server deciding the time and the points, and show a ranking.
+- What I built: a scoring rule; GET /sessions/:code/clues (the board without the answers); POST /sessions/:code/answers; GET /sessions/:code/leaderboard with shared ranks; a rule that a game cannot start with a set that has no clues; and a Postman folder that plays a whole game (178 requests in the collection).
+- Evidence: https://github.com/jazzzt10/crossword-quest-api/pull/9 · dc43d74 (scoring) · f73da33 (answering a clue) · 831ac03 (Postman folder that plays a whole game)
+- Problem I hit: In my own newman run, the last three requests, which read /results with the Hub key, answered 401 HUB_KEY_REQUIRED, while the official check passed the same line (J). I thought the /results code was broken.
+- How I solved it: I compared the two runs. The official check passes the key from my .env to newman, but my collection used a default key, dev-hub-key, and my .env has another key. I did not change the code. I now give newman my own key with --env-var, reading it from .env so that it never appears on the screen.
+- Decision I made and why: The client sends only clue_id and answer. The server measures the time from started_at and decides the points, because anything a client sends can be edited. A wrong word is not saved and answers 200, so the player may try again; a right word is saved with the new score in one transaction using increment, and answers 201. A clue can be solved once per game: UNIQUE (session_id, clue_id) gives the second player a 409, so the first right answer wins. The cost is that a player who is a little slower gets nothing for that clue.
+- Changes to my design set: the endpoint table gains /sessions/:code/clues, /sessions/:code/answers and /sessions/:code/leaderboard. The host does not play, so only a seated player may answer. A game with no clues cannot start.
+- What I would explain to a classmate:- What I would explain to a classmate: A client can edit anything it sends, so if the client sent the time or the points, a player could send the best score. My server measures the time from started_at and decides the points itself, and the client sends only the clue and the word.
+
+AI tools: I used an AI assistant (Claude) to explain the rules and to help me write the code and the Postman collection.
 
 ## M4 · Automated tests and server preparation
 
