@@ -173,6 +173,19 @@ In the order of the migrations:
 | npm run db:reset | Empties the database, rebuilds every table and reloads the seed data |
 | npm run check | Runs the same automatic check that GitHub runs after every push |
 
+## How to run the tests
+
+The tests use a database of their own, named like the development one with `_test` at the end (for example `crossword_quest_test`). It is built again from the migrations and the seed data every time, so your own data is never touched. PostgreSQL must be running and `.env` must be filled in.
+
+```
+npm test                  # every test
+npm run test:coverage     # every test, and a coverage report
+```
+
+- Unit tests (`tests/unit/`) check one rule at a time. The repositories are replaced with `jest.mock`, so they need no database and run in milliseconds.
+- HTTP tests (`tests/api/`) use supertest: a real request goes through the route, validator, controller, service and repository to the test database.
+- The coverage report shows how much of `src/` the tests ran. At this version: 133 tests, and 96% of the lines ran. Coverage shows what ran, not what is correct.
+
 ## Testing with Postman
 
 The collection is in `postman/crossword-quest-week11.postman_collection.json`: 178 requests in six folders (log in, accounts, question sets, the question bank, sessions and players, and a whole game played to the end). The first folder logs in the demo accounts and saves their tokens, so run the whole collection from the top, from the root of the project (the upload requests read the pictures in `postman/fixtures`).
