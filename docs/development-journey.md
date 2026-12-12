@@ -42,6 +42,17 @@ AI tools: I used an AI assistant (Claude) to explain the kit and to help me writ
 AI tools: I used an AI assistant (Claude) to explain the rules and to help me write the code and the Postman collection.
 
 ## M4 · Automated tests and server preparation
+- Dates worked: Dec 8 to Dec 10, 2026 · Time spent: 4 hours
+- Goal: Make the API ready for Render, and prove with automatic tests that its rules work.
+- What I built: helmet, a CORS allow-list and trust proxy in app.js; DATABASE_URL and a test database in env.js; a start:render script that migrates, creates the first admin and starts; a named render.yaml; 47 unit tests with jest.mock; 86 HTTP tests with supertest (accounts, question sets, clues, the cover upload, and a whole game to /results).
+- Evidence: https://github.com/jazzzt10/crossword-quest-api/pull/11 (server preparation) · https://github.com/jazzzt10/crossword-quest-api/pull/12 (tests) · 7a3b788 (helmet and CORS) · 1873559 (DATABASE_URL and the test database) · 5d81fa6 (unit tests with mocks) · 193a268 (a whole game test)
+- Problem I hit: My package.json had sequelize-cli under devDependencies. Render installs without devDependencies, so npm run start:render would have stopped with "sequelize-cli: not found" on the first deploy.
+- How I solved it: I moved sequelize-cli to dependencies and ran npm ls sequelize-cli --omit=dev, which now lists it. Then I rehearsed the Render start on my own computer with an empty database, NODE_ENV=production and DATABASE_URL: all 14 migrations ran, the admin could log in, and the demo account 2099-0001 answered 401, because no seed data runs on the server.
+- Decision I made and why: The tests use a database of their own, named <DB_NAME>_test, which is built again from the migrations and the seed data on every run, so my own data is never touched. The cost is that the first run is slower. Each HTTP test also makes its own data with a unique name, so no test depends on another one; the cost is that the test database grows during one run.
+- Changes to my design set: none. The API now also accepts DATABASE_URL, and env.js requires CORS_ORIGINS and JWT_SECRET.
+- What I would explain to a classmate: In a unit test I replace the repository with a mock, so the service never reaches the database and the test runs in milliseconds. I can make the mock answer "this player has no seat" and then check that the solved word was never saved, with expect(create).not.toHaveBeenCalled(). A bug it would catch is saving an answer before checking the seat.
+
+AI tools: I used an AI assistant (Claude) to explain the testing ideas and to help me write the tests.
 
 ## M5 · API documentation and deployment
 
