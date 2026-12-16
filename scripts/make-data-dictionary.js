@@ -12,14 +12,18 @@ const q = (sql) => sequelize.query(sql, { type: QueryTypes.SELECT });
 
 // "| table.column | ... | description |" lines of the old file, by table.column.
 function oldDescriptions() {
-  if (!fs.existsSync(OUT)) return {};
-  const found = {};
+  if (!fs.existsSync(OUT)) return { tables: {}, columns: {} };
+  const found = { tables: {}, columns: {} };
   let table = null;
   for (const line of fs.readFileSync(OUT, 'utf8').split('\n')) {
     const heading = line.match(/^### `(\w+)`/);
     if (heading) table = heading[1];
+    const tableDescription = line.match(/^Description: (.*)$/);
+    if (table && tableDescription) found.tables[table] = tableDescription[1];
     const cells = line.split('|').map((c) => c.trim());
-    if (table && cells.length > 7 && cells[1].startsWith('`')) found[`${table}.${cells[1].replace(/`/g, '')}`] = cells[cells.length - 2];
+    if (table && cells.length > 7 && cells[1].startsWith('`')) {
+      found.columns[`${table}.${cells[1].replace(/`/g, '')}`] = cells[cells.length - 2];
+    }
   }
   return found;
 }
@@ -35,13 +39,14 @@ async function main() {
     const cons = await q(`SELECT c.conname, c.contype, pg_get_constraintdef(c.oid) AS def, a.attname AS col
       FROM pg_constraint c JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = ANY (c.conkey)
       WHERE c.conrelid = '${table}'::regclass`);
-    lines.push(`### \`${table}\``, '', '| Column | Type | Null | Default | Keys and rules | Description |', '|---|---|---|---|---|---|');
+    lines.push(`### \`${table}\``, '', `Description: ${keep.tables[table] || '[Your table description]'}`, '', '| Column | Type | Null | Default | Keys and rules | Description |', '|---|---|---|---|---|---|');
     for (const col of cols) {
       const type = col.len ? `${col.data_type}(${col.len})` : col.data_type;
       const rules = cons.filter((c) => c.col === col.column_name)
         .map((c) => ({ p: 'PK', f: `FK ${c.def.replace(/^FOREIGN KEY \(\w+\) /, '')}`, u: `UNIQUE (${c.conname})`, c: `CHECK (${c.conname})` }[c.contype]))
+        .filter(Boolean)
         .join('; ');
-      const description = keep[`${table}.${col.column_name}`] || '[Your description]';
+      const description = keep.columns[`${table}.${col.column_name}`] || '[Your description]';
       let def = col.column_default || '';
       if (def.startsWith('nextval(')) def = 'auto number';
       else if (def) def = `\`${def.replace(/::[\w ]+/g, '').replace(/\|/g, '/')}\``;

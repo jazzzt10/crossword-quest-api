@@ -1,18 +1,25 @@
 # Changelog
 
-All notable changes, newest first.
+All notable changes, newest first. The current release version matches `package.json`.
 
-## [x.y.z] (Weeks 15 to 16): [Your summary]
-- [Your change]
+## [1.0.0] - 2026-12-17
 
-## [x.y.z] (Week 14): [Your summary]
-- [Your change]
+SE1 final backend release.
 
-## [x.y.z] (Week 13): [Your summary]
-- [Your change]
+### Added
 
-## [x.y.z] (Week 12): [Your summary]
-- [Your change]
+- Account registration, login, JWT authentication, and admin role management.
+- Host-owned question sets, crossword clues, cover uploads, and list filtering.
+- Game sessions, player seats, answer checking, server-side scoring, and leaderboards.
+- Library Game Hub health, game-info, and finished-game results endpoints.
+- OpenAPI 3 specification and Swagger UI.
+- Render Blueprint deployment, migrations, initial-admin setup, and automated tests.
+- Technical specification, generated API reference and data dictionary, user guide, SE2 handoff, and architecture diagrams.
 
-## 1.0.0 (Weeks 10 to 11): foundation
-- [Your change]
+### Security
+
+- bcrypt password hashes, role and ownership checks, request validation, CORS allow-list, and Hub-key protection for results.
+
+### Known limitations
+
+- The current free Render plan is for demonstration: its web filesystem is ephemeral and its free PostgreSQL database expires. See the [SE2 handoff](docs/se2-handoff.md).
