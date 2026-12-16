@@ -1,10 +1,15 @@
 # Crossword Quest API
 
+[![CS 313 check](https://github.com/jazzzt10/crossword-quest-api/actions/workflows/check.yml/badge.svg)](https://github.com/jazzzt10/crossword-quest-api/actions/workflows/check.yml)
+
 Backend API for Crossword Quest, a tournament game for the SorSU Bulan Campus library.
 CS 313 Software Engineering 1, A.Y. 2026-2027.
 
-- Developer: Justine B. Belo (jazzzt10), BSCS 3-1
+- Developer: Justine B. Belo (jazzzt10), BSCS [3-1](https://crossword-quest-belo.onrender.com)
 - Group and game concept: Group 6
+
+Live API: https://crossword-quest-belo.onrender.com/api/v1
+Swagger UI: [Crossword Quest API docs](https://crossword-quest-belo.onrender.com/api/v1/docs/)
 
 This is my own build of my group's game concept. Every commit in this repository was made by me, with Git, on my own computer or in my own Codespace.
 
