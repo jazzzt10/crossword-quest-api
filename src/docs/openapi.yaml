@@ -1,102 +1,1417 @@
-# Week 15 kit: starter OpenAPI document. The Hub Contract and account endpoints are written for you.
-# Replace every CHANGE_ME, then add one entry under paths for EVERY endpoint of your game
-# (the check needs at least 15 operations, each with a summary and its responses).
 openapi: 3.0.3
 info:
-  title: CHANGE_ME Your Game API
+  title: Crossword Quest API
   version: 1.0.0
-  description: >
-    CHANGE_ME: one paragraph about your game. Implements Hub Contract v1.3. Every error answers { "error": { "code",
-    "message" } }.
+  description: 'The backend of Crossword Quest, a tournament crossword game for the SorSU Bulan Campus library (CS
+    313, Group 6).
 
 
-    Log in with POST /auth/login, then click Authorize and paste the token.
+    **How to try it:** open POST /auth/login, click *Try it out*, log in as `2099-0001` with the demo password of
+    the README, copy the `token`, click **Authorize** at the top, paste it, and try any endpoint. Every error answers
+    with the same shape: `{ "error": { "code", "message" } }`.
+
+
+    Cover pictures are served at `/uploads/covers/<file>`, outside `/api/v1`.'
   contact:
-    name: CHANGE_ME your name (your GitHub username)
+    name: Justine B. Belo
+    url: https://github.com/jazzzt10/crossword-quest-api
 servers:
-  - url: /api/v1
-    description: This server
+- url: /api/v1
+  description: This server
 tags:
-  - name: Hub Contract
-    description: The endpoints every game provides to the Library Game Hub
-  - name: Accounts
+- name: Hub Contract
+  description: Read by the Library Game Hub
+- name: Accounts
+- name: Question sets
+- name: Clues
+- name: Games
+- name: Gameplay
+paths:
+  /health:
+    get:
+      tags:
+      - Hub Contract
+      summary: Is the API up, and can it reach the database?
+      operationId: getHealth
+      security: []
+      description: The Library Game Hub calls this before it lists the game. It answers 503 when PostgreSQL is not
+        reachable, and recovers by itself.
+      responses:
+        '200':
+          description: The API runs and the database answers.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+              example:
+                status: ok
+                service: crossword-quest-api
+                version: 1.0.0
+                database: up
+                uptime_seconds: 16
+                timestamp: '2026-12-08T10:34:29.173Z'
+        '503':
+          description: The API runs but the database does not answer.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+              example:
+                status: degraded
+                service: crossword-quest-api
+                version: 1.0.0
+                database: down
+                uptime_seconds: 16
+                timestamp: '2026-12-08T10:34:29.173Z'
+  /game-info:
+    get:
+      tags:
+      - Hub Contract
+      summary: Describe the game for the Library Game Hub
+      operationId: getGameInfo
+      security: []
+      responses:
+        '200':
+          description: Fixed information about the game.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GameInfo'
+              example:
+                slug: crossword-quest
+                name: Crossword Quest
+                team: Group 6 (3-1)
+                developer: jazzzt10
+                description: A Web-Based Multiplayer Real-Time Crossword Puzzle Game for CS313.
+                min_players: 2
+                max_players: 6
+                version: 1.0.0
+  /results:
+    get:
+      tags:
+      - Hub Contract
+      summary: Finished games, every player, and the podium
+      operationId: getResults
+      description: Read by the Library Game Hub only. Send the Hub key in the X-Hub-Key header. A player counts
+        as completed when they solved at least one word.
+      security:
+      - hubKey: []
+      parameters:
+      - name: since
+        in: query
+        required: false
+        description: Only games that ended after this moment.
+        schema:
+          type: string
+          format: date-time
+        example: '2026-12-01T00:00:00Z'
+      responses:
+        '200':
+          description: The finished games, in the order they ended.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Results'
+        '400':
+          description: since is not a date and time.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  code: INVALID_SINCE
+                  message: since must be a date and time, for example 2026-10-20T00:00:00Z.
+        '401':
+          description: The X-Hub-Key header is missing or wrong.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  code: HUB_KEY_REQUIRED
+                  message: Send the library key in the X-Hub-Key header.
+  /auth/register:
+    post:
+      tags:
+      - Accounts
+      summary: Create an account
+      operationId: register
+      security: []
+      description: Everyone who registers is a PLAYER, even when the body asks for another role. Only an admin can
+        promote an account.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+            example:
+              school_id: 2099-1005
+              full_name: Lia Mercado
+              email: lia.mercado@crosswordquest.test
+              password: Crossword-2026
+      responses:
+        '201':
+          description: The new account. The password is never sent back.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user:
+                    $ref: '#/components/schemas/User'
+              example:
+                user:
+                  id: 4
+                  school_id: 2099-1001
+                  full_name: Rina Dela Cruz
+                  email: rina.delacruz@crosswordquest.test
+                  role: PLAYER
+                  created_at: '2026-12-01T08:00:00.000Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          description: 'SCHOOL_ID_TAKEN: the school ID is already used; EMAIL_TAKEN: the email address is already used.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  code: SCHOOL_ID_TAKEN
+                  message: An account with that school ID already exists.
+  /auth/login:
+    post:
+      tags:
+      - Accounts
+      summary: Log in and get a token
+      operationId: login
+      security: []
+      description: 'A wrong password and an unknown school ID get exactly the same answer, so the login cannot be
+        used to find out which accounts exist. Send the token in later requests: Authorization: Bearer <token>.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+            example:
+              school_id: 2099-0001
+              password: Crossword-Demo-2026
+      responses:
+        '200':
+          description: A token that lives for one hour.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: The school ID or the password is wrong.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  code: INVALID_CREDENTIALS
+                  message: School ID or password is wrong.
+  /auth/me:
+    get:
+      tags:
+      - Accounts
+      summary: The account of the token
+      operationId: getMe
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: The logged-in account.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user:
+                    $ref: '#/components/schemas/User'
+              example:
+                user:
+                  id: 4
+                  school_id: 2099-1001
+                  full_name: Rina Dela Cruz
+                  email: rina.delacruz@crosswordquest.test
+                  role: PLAYER
+                  created_at: '2026-12-01T08:00:00.000Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /users:
+    get:
+      tags:
+      - Accounts
+      summary: List every account
+      operationId: listUsers
+      security:
+      - bearerAuth: []
+      description: Admins only.
+      responses:
+        '200':
+          description: Every account, without passwords.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /users/{id}/role:
+    patch:
+      tags:
+      - Accounts
+      summary: Change the role of an account
+      operationId: changeRole
+      security:
+      - bearerAuth: []
+      description: Admins only. An admin cannot change their own role, so the system never loses its last admin.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        example: 8
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - role
+              properties:
+                role:
+                  type: string
+                  enum:
+                  - PLAYER
+                  - HOST
+                  - ADMIN
+            example:
+              role: HOST
+      responses:
+        '200':
+          description: The account with its new role.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user:
+                    $ref: '#/components/schemas/User'
+              example:
+                user:
+                  id: 4
+                  school_id: 2099-1001
+                  full_name: Rina Dela Cruz
+                  email: rina.delacruz@crosswordquest.test
+                  role: HOST
+                  created_at: '2026-12-01T08:00:00.000Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: No account has that id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  code: USER_NOT_FOUND
+                  message: No account has the id 999999.
+        '409':
+          description: An admin tried to change their own role.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  code: CANNOT_CHANGE_OWN_ROLE
+                  message: You cannot change your own role.
+  /question-sets:
+    get:
+      tags:
+      - Question sets
+      summary: List my question sets
+      operationId: listQuestionSets
+      security:
+      - bearerAuth: []
+      description: 'Hosts see their own sets. Admins see every set. The answer is paged: { data, meta }.'
+      parameters:
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/Limit'
+      - name: q
+        in: query
+        required: false
+        description: Search word for the name.
+        schema:
+          type: string
+          maxLength: 100
+      - name: sort
+        in: query
+        required: false
+        description: Only these columns may be used.
+        schema:
+          type: string
+          enum:
+          - name
+          - created_at
+      - $ref: '#/components/parameters/Order'
+      responses:
+        '200':
+          description: One page of question sets.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuestionSetPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags:
+      - Question sets
+      summary: Create a question set
+      operationId: createQuestionSet
+      security:
+      - bearerAuth: []
+      description: The caller becomes the owner. A host_id in the body is ignored.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QuestionSetInput'
+            example:
+              name: Library Basics
+      responses:
+        '201':
+          description: The new set.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuestionSet'
+              example:
+                id: 2
+                name: Library Basics
+                host_id: 1
+                cover: /uploads/covers/set-2-0fa14640.png
+                created_at: '2026-12-05T10:00:00.000Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: A set with that name exists.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  code: QUESTION_SET_NAME_TAKEN
+                  message: A question set with that name already exists.
+  /question-sets/{id}:
+    get:
+      tags:
+      - Question sets
+      summary: Read one question set
+      operationId: getQuestionSet
+      security:
+      - bearerAuth: []
+      description: Owner or admin. With ?include=clues the clues come in the same answer, read with one query.
+      parameters:
+      - $ref: '#/components/parameters/SetId'
+      - name: include
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - clues
+      responses:
+        '200':
+          description: The set.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuestionSetWithClues'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: No question set has that id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  code: QUESTION_SET_NOT_FOUND
+                  message: No question set has the id 999999.
+    patch:
+      tags:
+      - Question sets
+      summary: Rename a question set
+      operationId: renameQuestionSet
+      security:
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/SetId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QuestionSetInput'
+            example:
+              name: Library Basics 101
+      responses:
+        '200':
+          description: The renamed set.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuestionSet'
+              example:
+                id: 2
+                name: Library Basics 101
+                host_id: 1
+                cover: /uploads/covers/set-2-0fa14640.png
+                created_at: '2026-12-05T10:00:00.000Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: No question set has that id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  code: QUESTION_SET_NOT_FOUND
+                  message: No question set has the id 999999.
+        '409':
+          description: A set with that name exists.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  code: QUESTION_SET_NAME_TAKEN
+                  message: A question set with that name already exists.
+    delete:
+      tags:
+      - Question sets
+      summary: Delete a question set
+      operationId: deleteQuestionSet
+      security:
+      - bearerAuth: []
+      description: A set that a game used cannot be deleted.
+      parameters:
+      - $ref: '#/components/parameters/SetId'
+      responses:
+        '204':
+          description: Deleted. No body.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: No question set has that id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  code: QUESTION_SET_NOT_FOUND
+                  message: No question set has the id 999999.
+        '409':
+          description: A game used this set.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  code: QUESTION_SET_IN_USE
+                  message: This question set was used in a game and cannot be deleted.
+  /question-sets/{id}/cover:
+    put:
+      tags:
+      - Question sets
+      summary: Upload the cover picture
+      operationId: uploadCover
+      security:
+      - bearerAuth: []
+      description: One PNG or JPEG of at most 1 MB, in the form field cover. The server chooses the file name and
+        deletes the old picture. The owner is checked before the file is written. The picture is then served at
+        the returned path, outside /api/v1.
+      parameters:
+      - $ref: '#/components/parameters/SetId'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+              - cover
+              properties:
+                cover:
+                  type: string
+                  format: binary
+                  example: cover.png
+            example:
+              cover: cover.png
+      responses:
+        '200':
+          description: The set with its new cover path.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuestionSet'
+              example:
+                id: 2
+                name: Library Basics
+                host_id: 1
+                cover: /uploads/covers/set-2-0fa14640.png
+                created_at: '2026-12-05T10:00:00.000Z'
+        '400':
+          description: 'INVALID_FILE_TYPE: the file is not PNG or JPEG; COVER_REQUIRED: no file was sent; INVALID_UPLOAD: the form upload is invalid.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  code: INVALID_FILE_TYPE
+                  message: cover must be a PNG or JPEG picture
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: No question set has that id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  code: QUESTION_SET_NOT_FOUND
+                  message: No question set has the id 999999.
+        '413':
+          description: The picture is over 1 MB.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  code: FILE_TOO_LARGE
+                  message: cover must be at most 1 MB
+  /question-sets/{id}/clues:
+    get:
+      tags:
+      - Clues
+      summary: List the clues of a set
+      operationId: listClues
+      security:
+      - bearerAuth: []
+      description: 'Owner or admin. This answer holds the answers of the crossword, so players never read it: they
+        use the board of a running game.'
+      parameters:
+      - $ref: '#/components/parameters/SetId'
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/Limit'
+      - name: sort
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - answer_length
+          - direction
+          - start_row
+          - start_col
+      - $ref: '#/components/parameters/Order'
+      responses:
+        '200':
+          description: One page of clues.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CluePage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: No question set has that id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  code: QUESTION_SET_NOT_FOUND
+                  message: No question set has the id 999999.
+    post:
+      tags:
+      - Clues
+      summary: Add a clue to a set
+      operationId: createClue
+      security:
+      - bearerAuth: []
+      description: The server capitalizes the answer and counts its letters. The answer must fit inside the 10 by
+        10 grid. A set that a game used is frozen.
+      parameters:
+      - $ref: '#/components/parameters/SetId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClueInput'
+            example:
+              direction: ACROSS
+              start_row: 0
+              start_col: 0
+              clue_text: A building full of books
+              answer_text: library
+      responses:
+        '201':
+          description: The new clue.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Clue'
+              example:
+                id: 6
+                set_id: 2
+                direction: ACROSS
+                start_row: 0
+                start_col: 0
+                clue_text: A building full of books
+                answer_text: LIBRARY
+                answer_length: 7
+        '400':
+          description: A field is invalid (VALIDATION_FAILED), or the answer does not fit the grid (CLUE_OUT_OF_GRID).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  code: CLUE_OUT_OF_GRID
+                  message: A 7-letter ACROSS answer from row 3, column 5 does not fit in a 10 by 10 grid.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: No question set has that id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  code: QUESTION_SET_NOT_FOUND
+                  message: No question set has the id 999999.
+        '409':
+          description: Another clue starts in that cell in that direction (CLUE_POSITION_TAKEN), or a game already
+            used the set (QUESTION_SET_FROZEN).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  code: CLUE_POSITION_TAKEN
+                  message: Another clue of this set already starts in that cell in the same direction.
+  /question-sets/{id}/clues/{clueId}:
+    patch:
+      tags:
+      - Clues
+      summary: Change a clue
+      operationId: updateClue
+      security:
+      - bearerAuth: []
+      description: Send at least one field. The rules are checked on the clue as it will be after the change.
+      parameters:
+      - $ref: '#/components/parameters/SetId'
+      - $ref: '#/components/parameters/ClueId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClueChange'
+            example:
+              answer_text: shelf
+      responses:
+        '200':
+          description: The changed clue.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Clue'
+              example:
+                id: 6
+                set_id: 2
+                direction: ACROSS
+                start_row: 0
+                start_col: 0
+                clue_text: A building full of books
+                answer_text: SHELF
+                answer_length: 5
+        '400':
+          description: An empty change, an invalid field, or an answer that leaves the grid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  code: VALIDATION_FAILED
+                  message: 'Send at least one of: direction, start_row, start_col, clue_text, answer_text.'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: The set or the clue does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  code: CLUE_NOT_FOUND
+                  message: No clue 999999 in question set 2.
+        '409':
+          description: Another clue starts in that cell in that direction (CLUE_POSITION_TAKEN), or a game already
+            used the set (QUESTION_SET_FROZEN).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  code: CLUE_POSITION_TAKEN
+                  message: Another clue of this set already starts in that cell in the same direction.
+    delete:
+      tags:
+      - Clues
+      summary: Delete a clue
+      operationId: deleteClue
+      security:
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/SetId'
+      - $ref: '#/components/parameters/ClueId'
+      responses:
+        '204':
+          description: Deleted. No body.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: The set or the clue does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  code: CLUE_NOT_FOUND
+                  message: No clue 999999 in question set 2.
+        '409':
+          description: A game already used this set, so its clues can no longer change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  code: QUESTION_SET_FROZEN
+                  message: A game already used this question set, so its clues can no longer change.
+  /sessions:
+    post:
+      tags:
+      - Games
+      summary: Start a game from a question set
+      operationId: createSession
+      security:
+      - bearerAuth: []
+      description: Hosts and admins. The server makes the six-digit join code, and a grid of its own for the game,
+        in one transaction.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SessionInput'
+            example:
+              set_id: 1
+      responses:
+        '201':
+          description: The new game, waiting for players.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+              example:
+                code: '448051'
+                status: WAITING
+                set_id: 1
+                host_id: 1
+                shareable_link: http://localhost:3001/join/448051
+                started_at: null
+                ended_at: null
+                created_at: '2026-12-08T09:00:00.000Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: No question set has that id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  code: QUESTION_SET_NOT_FOUND
+                  message: No question set has the id 999999.
+  /sessions/{code}:
+    get:
+      tags:
+      - Games
+      summary: Read a game and its player count
+      operationId: getSession
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/Code'
+      responses:
+        '200':
+          description: The game.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          description: No game has that join code.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  code: SESSION_NOT_FOUND
+                  message: No game has the code 999999.
+    patch:
+      tags:
+      - Games
+      summary: Move a game forward
+      operationId: changeSessionStatus
+      security:
+      - bearerAuth: []
+      description: 'A game moves only forward: WAITING, then PLAYING, then FINISHED. Only the host of the game,
+        or an admin, may do it. To start, the game needs at least 2 players and a question set with clues.'
+      parameters:
+      - $ref: '#/components/parameters/Code'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - status
+              properties:
+                status:
+                  type: string
+                  enum:
+                  - PLAYING
+                  - FINISHED
+            example:
+              status: PLAYING
+      responses:
+        '200':
+          description: The game with its new status.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+              example:
+                code: '448051'
+                status: PLAYING
+                set_id: 1
+                host_id: 1
+                shareable_link: http://localhost:3001/join/448051
+                started_at: '2026-12-08T09:05:00.000Z'
+                ended_at: null
+                created_at: '2026-12-08T09:00:00.000Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: No game has that join code.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  code: SESSION_NOT_FOUND
+                  message: No game has the code 999999.
+        '409':
+          description: The change is not allowed (INVALID_STATUS_CHANGE), there are too few players (NOT_ENOUGH_PLAYERS),
+            or the set has no clues (SET_HAS_NO_CLUES).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  code: NOT_ENOUGH_PLAYERS
+                  message: At least 2 players must join before the game can start.
+  /sessions/{code}/players:
+    post:
+      tags:
+      - Games
+      summary: Join a game, or get your seat back
+      operationId: joinSession
+      security:
+      - bearerAuth: []
+      description: 'Any logged-in account. The first join answers 201. Joining again answers 200 with the same seat:
+        the account decides the seat, not the nickname. The server chooses the color. A new player can join only
+        while the game is WAITING and has a free seat (at most 6).'
+      parameters:
+      - $ref: '#/components/parameters/Code'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JoinInput'
+            example:
+              nickname: Rina
+      responses:
+        '200':
+          description: This account already had a seat. The same seat is returned.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JoinResult'
+        '201':
+          description: A new seat.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JoinResult'
+              example:
+                player_id: 4
+                nickname: Rina
+                player_color: RED
+                score: 0
+                rejoined: false
+                session:
+                  code: '448051'
+                  status: WAITING
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: No game has that join code.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  code: SESSION_NOT_FOUND
+                  message: No game has the code 999999.
+        '409':
+          description: The nickname is taken (NICKNAME_TAKEN), the game started (SESSION_NOT_JOINABLE), it ended
+            (SESSION_ENDED), it is full (SESSION_FULL), or a concurrently assigned color is already in use (COLOR_TAKEN).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  code: NICKNAME_TAKEN
+                  message: That nickname is already used in this game.
+    get:
+      tags:
+      - Games
+      summary: List the players of a game
+      operationId: listPlayers
+      security: []
+      description: Nickname, color and score only. Never the school ID, the email or the token.
+      parameters:
+      - $ref: '#/components/parameters/Code'
+      responses:
+        '200':
+          description: The players, highest score first.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PlayerItem'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          description: No game has that join code.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  code: SESSION_NOT_FOUND
+                  message: No game has the code 999999.
+  /sessions/{code}/clues:
+    get:
+      tags:
+      - Gameplay
+      summary: The board of a running game
+      operationId: getBoard
+      security:
+      - bearerAuth: []
+      description: A seated player, the host of the game, or an admin. Each clue shows the length of its answer
+        and who solved it, and never the answer itself.
+      parameters:
+      - $ref: '#/components/parameters/Code'
+      responses:
+        '200':
+          description: The clues of the game.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Board'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: The caller has no seat in this game.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  code: FORBIDDEN
+                  message: You have no seat in this game.
+        '404':
+          description: No game has that join code.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  code: SESSION_NOT_FOUND
+                  message: No game has the code 999999.
+        '409':
+          description: The game is not PLAYING.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  code: SESSION_NOT_RUNNING
+                  message: This game is not being played right now.
+  /sessions/{code}/answers:
+    post:
+      tags:
+      - Gameplay
+      summary: Answer a clue
+      operationId: answerClue
+      security:
+      - bearerAuth: []
+      description: 'Only a player with a seat may answer; the host runs the game but does not play it. The client
+        sends only the clue and the word. The server measures the time from the start of the game and decides the
+        points: 10 per letter, times a bonus that falls from 1.5 to 1.0 over the first 10 minutes. A wrong word
+        is not saved (200), so the player may try again. A right word is saved with the new score in one transaction
+        (201). A clue can be solved once per game: the first right answer wins.'
+      parameters:
+      - $ref: '#/components/parameters/Code'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnswerInput'
+            example:
+              clue_id: 1
+              answer: library
+      responses:
+        '200':
+          description: The word was wrong. Nothing was saved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnswerResult'
+              example:
+                correct: false
+                clue_id: 1
+                points_awarded: 0
+                score: 0
+        '201':
+          description: The word was right and was saved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnswerResult'
+              example:
+                correct: true
+                clue_id: 1
+                points_awarded: 105
+                score: 105
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: The caller has no seat, or is the host.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  code: FORBIDDEN
+                  message: Only a player with a seat can answer.
+        '404':
+          description: The game does not exist (SESSION_NOT_FOUND), or the clue is not in its set (CLUE_NOT_FOUND).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  code: CLUE_NOT_FOUND
+                  message: This game has no clue 999.
+        '409':
+          description: The clue was already solved (CLUE_ALREADY_SOLVED), or the game is not PLAYING (SESSION_NOT_RUNNING).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  code: CLUE_ALREADY_SOLVED
+                  message: Another player already solved this clue in this game.
+  /sessions/{code}/leaderboard:
+    get:
+      tags:
+      - Gameplay
+      summary: The ranking of a game
+      operationId: getLeaderboard
+      security: []
+      description: 'Public. Players with the same score share a rank and the next rank skips: scores 100, 85, 85
+        and 40 get the ranks 1, 2, 2 and 4.'
+      parameters:
+      - $ref: '#/components/parameters/Code'
+      - name: limit
+        in: query
+        required: false
+        description: How many players to show. 10 when not given.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 50
+          default: 10
+      responses:
+        '200':
+          description: The ranking.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Leaderboard'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          description: No game has that join code.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  code: SESSION_NOT_FOUND
+                  message: No game has the code 999999.
 components:
   securitySchemes:
     bearerAuth:
       type: http
       scheme: bearer
       bearerFormat: JWT
-      description: The token from POST /auth/login
+      description: Log in with POST /auth/login, copy the token, click Authorize, and paste it here.
     hubKey:
       type: apiKey
       in: header
       name: X-Hub-Key
-      description: The key the Library Game Hub sends
+      description: The key the Library Game Hub sends to read /results.
+  parameters:
+    Page:
+      name: page
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 50
+        default: 10
+    Order:
+      name: order
+      in: query
+      required: false
+      schema:
+        type: string
+        enum:
+        - asc
+        - desc
+        default: asc
+    SetId:
+      name: id
+      in: path
+      required: true
+      description: The id of the question set.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 2147483647
+      example: 1
+    ClueId:
+      name: clueId
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 2147483647
+      example: 6
+    Code:
+      name: code
+      in: path
+      required: true
+      description: The six-digit join code of a game.
+      schema:
+        type: string
+        pattern: ^[1-9][0-9]{5}$
+      example: '448051'
   responses:
     BadRequest:
-      description: The request is malformed (a field, the URL or the JSON itself)
+      description: 'The request is not valid: VALIDATION_FAILED (details names each field) or INVALID_JSON.'
       content:
         application/json:
           schema:
-            $ref: "#/components/schemas/Error"
+            $ref: '#/components/schemas/Error'
           example:
             error:
               code: VALIDATION_FAILED
-              message: title must be 3 to 150 characters long
-              details:
-                - field: title
-                  message: title must be 3 to 150 characters long
+              message: name must be 3 to 100 characters long
     Unauthorized:
-      description: No login, or the token is not valid
+      description: No token (AUTH_REQUIRED), or a changed or expired token (INVALID_TOKEN).
       content:
         application/json:
           schema:
-            $ref: "#/components/schemas/Error"
+            $ref: '#/components/schemas/Error'
           example:
             error:
               code: AUTH_REQUIRED
-              message: "Log in first: send the header Authorization: Bearer <token>."
+              message: 'Log in first: send the header Authorization: Bearer <token>.'
     Forbidden:
-      description: Logged in, but not allowed to do this
+      description: The account is known, but its role or ownership does not allow this.
       content:
         application/json:
           schema:
-            $ref: "#/components/schemas/Error"
+            $ref: '#/components/schemas/Error'
           example:
             error:
               code: FORBIDDEN
-              message: This question set belongs to another host.
-    NotFound:
-      description: That thing does not exist
-      content:
-        application/json:
-          schema:
-            $ref: "#/components/schemas/Error"
-    Conflict:
-      description: Well formed and allowed, but it clashes with the current state
-      content:
-        application/json:
-          schema:
-            $ref: "#/components/schemas/Error"
+              message: 'Only these roles may do this: HOST, ADMIN.'
   schemas:
     Error:
       type: object
-      required:
-        - error
       properties:
         error:
           type: object
-          required:
-            - code
-            - message
           properties:
             code:
               type: string
-              example: VALIDATION_FAILED
+              description: For programs to check.
             message:
               type: string
+              description: For people to read.
             details:
               type: array
+              description: 'Only for VALIDATION_FAILED: one item for each wrong field.'
               items:
                 type: object
                 properties:
@@ -104,211 +1419,646 @@ components:
                     type: string
                   message:
                     type: string
+          required:
+          - code
+          - message
+      required:
+      - error
+    Meta:
+      type: object
+      properties:
+        page:
+          type: integer
+        limit:
+          type: integer
+        total:
+          type: integer
+        pages:
+          type: integer
+      required:
+      - page
+      - limit
+      - total
+      - pages
     User:
       type: object
       properties:
-        user_id:
+        id:
           type: integer
-          example: 1
         school_id:
           type: string
           example: 2099-0001
         full_name:
           type: string
-          example: Maria Ong
         email:
           type: string
           format: email
         role:
           type: string
           enum:
-            - PLAYER
-            - HOST
-            - ADMIN
-    Meta:
+          - PLAYER
+          - HOST
+          - ADMIN
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - school_id
+      - full_name
+      - email
+      - role
+      - created_at
+    RegisterRequest:
       type: object
       properties:
-        page:
+        school_id:
+          type: string
+          pattern: ^[0-9]{4}-[0-9]{4,6}$
+          example: 2099-1005
+        full_name:
+          type: string
+          minLength: 2
+          maxLength: 100
+        email:
+          type: string
+          format: email
+          maxLength: 255
+        password:
+          type: string
+          minLength: 8
+          maxLength: 72
+          description: 8 to 72 characters, with at least one letter and one number.
+      required:
+      - school_id
+      - full_name
+      - email
+      - password
+    LoginRequest:
+      type: object
+      properties:
+        school_id:
+          type: string
+        password:
+          type: string
+          format: password
+      required:
+      - school_id
+      - password
+    LoginResult:
+      type: object
+      properties:
+        token:
+          type: string
+          description: 'header.payload.signature. Send it as: Authorization: Bearer <token>.'
+        token_type:
+          type: string
+          example: Bearer
+        expires_in:
           type: integer
-          example: 1
-        limit:
+          description: Seconds the token lives.
+          example: 3600
+        user:
+          $ref: '#/components/schemas/User'
+      required:
+      - token
+      - token_type
+      - expires_in
+      - user
+    QuestionSetInput:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 3
+          maxLength: 100
+      required:
+      - name
+    QuestionSet:
+      type: object
+      properties:
+        id:
           type: integer
-          example: 10
-        total:
+        name:
+          type: string
+        host_id:
           type: integer
-          example: 23
-        pages:
+        cover:
+          type: string
+          nullable: true
+          description: Path of the cover picture, or null.
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - name
+      - host_id
+      - cover
+      - created_at
+    QuestionSetPage:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/QuestionSet'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+    QuestionSetWithClues:
+      allOf:
+      - $ref: '#/components/schemas/QuestionSet'
+      - type: object
+        properties:
+          clues:
+            type: array
+            description: Only with ?include=clues.
+            items:
+              $ref: '#/components/schemas/Clue'
+    ClueInput:
+      type: object
+      properties:
+        direction:
+          type: string
+          enum:
+          - ACROSS
+          - DOWN
+        start_row:
           type: integer
-          example: 3
-paths:
-  /health:
-    get:
-      tags:
-        - Hub Contract
-      summary: Is the API up, and can it reach the database?
-      responses:
-        "200":
-          description: Up
-          content:
-            application/json:
-              example:
-                status: ok
-                service: aklat-arena-api
-                version: 1.4.0
-                database: up
-                uptime_seconds: 42
-                timestamp: 2026-11-25T02:00:00.000Z
-        "503":
-          description: The database cannot be reached
-  /game-info:
-    get:
-      tags:
-        - Hub Contract
-      summary: What the Hub shows about this game
-      responses:
-        "200":
-          description: The game card
-          content:
-            application/json:
-              example:
-                slug: your-game-slug
-                name: Your Game
-                team: Your group (3-1)
-                developer: your-github-username
-                description: One sentence.
-                min_players: 2
-                max_players: 60
-                version: 1.0.0
-  /results:
-    get:
-      tags:
-        - Hub Contract
-      summary: Finished games, every player, and the podium (rule 7)
-      security:
-        - hubKey: []
-      parameters:
-        - name: since
-          in: query
-          description: Only games that ended after this date and time
-          schema:
-            type: string
-            format: date-time
-      responses:
-        "200":
-          description: The finished games
-          oldest first: null
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "401":
-          description: The X-Hub-Key header is missing or wrong
-  /auth/register:
-    post:
-      tags:
-        - Accounts
-      summary: Create a PLAYER account
-      description: A role in the body is ignored. Admins promote hosts with PATCH /users/{id}/role.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required:
-                - school_id
-                - full_name
-                - email
-                - password
-              properties:
-                school_id:
-                  type: string
-                  pattern: ^\d{4}-\d{4}$
-                  example: 2099-3001
-                full_name:
-                  type: string
-                  minLength: 2
-                  maxLength: 100
-                  example: Nina Cruz
-                email:
-                  type: string
-                  format: email
-                  example: nina@aklatarena.test
-                password:
-                  type: string
-                  minLength: 8
-                  maxLength: 72
-                  description: At least one letter and one number
-                  example: Libro-2026
-      responses:
-        "201":
-          description: Created
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  user:
-                    $ref: "#/components/schemas/User"
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "409":
-          description: SCHOOL_ID_TAKEN or EMAIL_TAKEN
-  /auth/login:
-    post:
-      tags:
-        - Accounts
-      summary: School ID and password in, a token out
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required:
-                - school_id
-                - password
-              properties:
-                school_id:
-                  type: string
-                  example: 2099-0001
-                password:
-                  type: string
-                  example: Aklat-Demo-2026
-      responses:
-        "200":
-          description: Logged in
-          content:
-            application/json:
-              example:
-                token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxIn0.sig
-                token_type: Bearer
-                expires_in: 1h
-                user:
-                  user_id: 1
-                  school_id: 2099-0001
-                  full_name: Maria Ong
-                  email: maria.ong@aklatarena.test
-                  role: HOST
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "401":
-          description: INVALID_CREDENTIALS
-          the same answer for an unknown school ID and a wrong password: null
-  /auth/me:
-    get:
-      tags:
-        - Accounts
-      summary: The account of the token
-      security:
-        - bearerAuth: []
-      responses:
-        "200":
-          description: The account
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  user:
-                    $ref: "#/components/schemas/User"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
+          minimum: 0
+          maximum: 9
+        start_col:
+          type: integer
+          minimum: 0
+          maximum: 9
+        clue_text:
+          type: string
+          minLength: 3
+          maxLength: 300
+        answer_text:
+          type: string
+          pattern: ^[A-Za-z]{2,10}$
+          description: 2 to 10 letters. The server capitalizes it.
+      required:
+      - direction
+      - start_row
+      - start_col
+      - clue_text
+      - answer_text
+    ClueChange:
+      type: object
+      properties:
+        direction:
+          type: string
+          enum:
+          - ACROSS
+          - DOWN
+        start_row:
+          type: integer
+          minimum: 0
+          maximum: 9
+        start_col:
+          type: integer
+          minimum: 0
+          maximum: 9
+        clue_text:
+          type: string
+          minLength: 3
+          maxLength: 300
+        answer_text:
+          type: string
+          pattern: ^[A-Za-z]{2,10}$
+      minProperties: 1
+    Clue:
+      type: object
+      properties:
+        id:
+          type: integer
+        set_id:
+          type: integer
+        direction:
+          type: string
+          enum:
+          - ACROSS
+          - DOWN
+        start_row:
+          type: integer
+        start_col:
+          type: integer
+        clue_text:
+          type: string
+        answer_text:
+          type: string
+          description: Capitals.
+        answer_length:
+          type: integer
+          description: Counted by the server.
+      required:
+      - id
+      - set_id
+      - direction
+      - start_row
+      - start_col
+      - clue_text
+      - answer_text
+      - answer_length
+    CluePage:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Clue'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      required:
+      - data
+      - meta
+    SessionInput:
+      type: object
+      properties:
+        set_id:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+      required:
+      - set_id
+    Session:
+      type: object
+      properties:
+        code:
+          type: string
+          pattern: ^[1-9][0-9]{5}$
+          description: The six-digit join code.
+        status:
+          type: string
+          enum:
+          - WAITING
+          - PLAYING
+          - FINISHED
+        set_id:
+          type: integer
+        host_id:
+          type: integer
+        shareable_link:
+          type: string
+        started_at:
+          type: string
+          format: date-time
+          nullable: true
+        ended_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - code
+      - status
+      - set_id
+      - host_id
+      - shareable_link
+      - started_at
+      - ended_at
+      - created_at
+    SessionDetail:
+      allOf:
+      - $ref: '#/components/schemas/Session'
+      - type: object
+        properties:
+          player_count:
+            type: integer
+          max_players:
+            type: integer
+            example: 6
+        required:
+        - player_count
+        - max_players
+    JoinInput:
+      type: object
+      properties:
+        nickname:
+          type: string
+          minLength: 2
+          maxLength: 30
+      required:
+      - nickname
+    JoinResult:
+      type: object
+      properties:
+        player_id:
+          type: integer
+        nickname:
+          type: string
+        player_color:
+          type: string
+          enum:
+          - RED
+          - BLUE
+          - GREEN
+          - YELLOW
+          - PURPLE
+          - ORANGE
+        score:
+          type: integer
+        rejoined:
+          type: boolean
+          description: true when this account already had a seat.
+        session:
+          type: object
+          properties:
+            code:
+              type: string
+            status:
+              type: string
+          required:
+          - code
+          - status
+      required:
+      - player_id
+      - nickname
+      - player_color
+      - score
+      - rejoined
+      - session
+    PlayerItem:
+      type: object
+      properties:
+        player_id:
+          type: integer
+        nickname:
+          type: string
+        player_color:
+          type: string
+        score:
+          type: integer
+      required:
+      - player_id
+      - nickname
+      - player_color
+      - score
+    BoardClue:
+      type: object
+      properties:
+        id:
+          type: integer
+        direction:
+          type: string
+          enum:
+          - ACROSS
+          - DOWN
+        start_row:
+          type: integer
+        start_col:
+          type: integer
+        clue_text:
+          type: string
+        answer_length:
+          type: integer
+        solved:
+          type: boolean
+        solved_by:
+          type: string
+          nullable: true
+          description: Nickname of the first player who solved it.
+      required:
+      - id
+      - direction
+      - start_row
+      - start_col
+      - clue_text
+      - answer_length
+      - solved
+      - solved_by
+    Board:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/BoardClue'
+        meta:
+          type: object
+          properties:
+            total:
+              type: integer
+            solved:
+              type: integer
+          required:
+          - total
+          - solved
+      required:
+      - data
+      - meta
+    AnswerInput:
+      type: object
+      properties:
+        clue_id:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        answer:
+          type: string
+          pattern: ^[A-Za-z]{1,10}$
+      required:
+      - clue_id
+      - answer
+    AnswerResult:
+      type: object
+      properties:
+        correct:
+          type: boolean
+        clue_id:
+          type: integer
+        points_awarded:
+          type: integer
+          description: 0 for a wrong word.
+        score:
+          type: integer
+          description: The new score of the player.
+      required:
+      - correct
+      - clue_id
+      - points_awarded
+      - score
+    LeaderboardRow:
+      type: object
+      properties:
+        rank:
+          type: integer
+        nickname:
+          type: string
+        player_color:
+          type: string
+        score:
+          type: integer
+        words_solved:
+          type: integer
+      required:
+      - rank
+      - nickname
+      - player_color
+      - score
+      - words_solved
+    Leaderboard:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/LeaderboardRow'
+        meta:
+          type: object
+          properties:
+            limit:
+              type: integer
+            total:
+              type: integer
+          required:
+          - limit
+          - total
+      required:
+      - data
+      - meta
+    ResultsPlayer:
+      type: object
+      properties:
+        school_id:
+          type: string
+        nickname:
+          type: string
+        score:
+          type: integer
+        completed:
+          type: boolean
+        rank:
+          type: integer
+          nullable: true
+      required:
+      - school_id
+      - nickname
+      - score
+      - completed
+      - rank
+    ResultsGame:
+      type: object
+      properties:
+        session_code:
+          type: string
+        started_at:
+          type: string
+          format: date-time
+          nullable: true
+        ended_at:
+          type: string
+          format: date-time
+        players:
+          type: array
+          items:
+            $ref: '#/components/schemas/ResultsPlayer'
+        podium:
+          type: array
+          items:
+            type: object
+            properties:
+              rank:
+                type: integer
+              school_id:
+                type: string
+              nickname:
+                type: string
+              score:
+                type: integer
+            required:
+            - rank
+            - school_id
+            - nickname
+            - score
+      required:
+      - session_code
+      - started_at
+      - ended_at
+      - players
+      - podium
+    Results:
+      type: object
+      properties:
+        game:
+          type: string
+          example: crossword-quest
+        developer:
+          type: string
+          example: jazzzt10
+        generated_at:
+          type: string
+          format: date-time
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ResultsGame'
+      required:
+      - game
+      - developer
+      - generated_at
+      - results
+    Health:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+          - ok
+          - degraded
+        service:
+          type: string
+        version:
+          type: string
+        database:
+          type: string
+          enum:
+          - up
+          - down
+        uptime_seconds:
+          type: integer
+        timestamp:
+          type: string
+          format: date-time
+      required:
+      - status
+      - service
+      - version
+      - database
+      - uptime_seconds
+      - timestamp
+    GameInfo:
+      type: object
+      properties:
+        slug:
+          type: string
+        name:
+          type: string
+        team:
+          type: string
+        developer:
+          type: string
+        description:
+          type: string
+        min_players:
+          type: integer
+        max_players:
+          type: integer
+        version:
+          type: string
+      required:
+      - slug
+      - name
+      - team
+      - developer
+      - description
+      - min_players
+      - max_players
+      - version
