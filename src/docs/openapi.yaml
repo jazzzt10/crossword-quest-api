@@ -173,7 +173,7 @@ paths:
         '400':
           $ref: '#/components/responses/BadRequest'
         '409':
-          description: The school ID or the email is already used.
+          description: 'SCHOOL_ID_TAKEN: the school ID is already used; EMAIL_TAKEN: the email address is already used.'
           content:
             application/json:
               schema:
@@ -285,6 +285,7 @@ paths:
         schema:
           type: integer
           minimum: 1
+          maximum: 2147483647
         example: 8
       requestBody:
         required: true
@@ -595,6 +596,9 @@ paths:
                 cover:
                   type: string
                   format: binary
+                  example: cover.png
+            example:
+              cover: cover.png
       responses:
         '200':
           description: The set with its new cover path.
@@ -609,7 +613,7 @@ paths:
                 cover: /uploads/covers/set-2-0fa14640.png
                 created_at: '2026-12-05T10:00:00.000Z'
         '400':
-          description: The file is not a PNG or JPEG, or no file was sent.
+          description: 'INVALID_FILE_TYPE: the file is not PNG or JPEG; COVER_REQUIRED: no file was sent; INVALID_UPLOAD: the form upload is invalid.'
           content:
             application/json:
               schema:
@@ -1081,7 +1085,7 @@ paths:
                   message: No game has the code 999999.
         '409':
           description: The nickname is taken (NICKNAME_TAKEN), the game started (SESSION_NOT_JOINABLE), it ended
-            (SESSION_ENDED), or it is full (SESSION_FULL).
+            (SESSION_ENDED), it is full (SESSION_FULL), or a concurrently assigned color is already in use (COLOR_TAKEN).
           content:
             application/json:
               schema:
@@ -1321,7 +1325,7 @@ components:
       schema:
         type: integer
         minimum: 1
-        maximum: 100
+        maximum: 50
         default: 10
     Order:
       name: order
@@ -1341,6 +1345,7 @@ components:
       schema:
         type: integer
         minimum: 1
+        maximum: 2147483647
       example: 1
     ClueId:
       name: clueId
@@ -1349,6 +1354,7 @@ components:
       schema:
         type: integer
         minimum: 1
+        maximum: 2147483647
       example: 6
     Code:
       name: code
@@ -1462,6 +1468,7 @@ components:
       - full_name
       - email
       - role
+      - created_at
     RegisterRequest:
       type: object
       properties:
@@ -1547,6 +1554,8 @@ components:
       - id
       - name
       - host_id
+      - cover
+      - created_at
     QuestionSetPage:
       type: object
       properties:
@@ -1674,6 +1683,7 @@ components:
         set_id:
           type: integer
           minimum: 1
+          maximum: 2147483647
       required:
       - set_id
     Session:
@@ -1711,6 +1721,10 @@ components:
       - status
       - set_id
       - host_id
+      - shareable_link
+      - started_at
+      - ended_at
+      - created_at
     SessionDetail:
       allOf:
       - $ref: '#/components/schemas/Session'
@@ -1721,6 +1735,9 @@ components:
           max_players:
             type: integer
             example: 6
+        required:
+        - player_count
+        - max_players
     JoinInput:
       type: object
       properties:
@@ -1758,12 +1775,16 @@ components:
               type: string
             status:
               type: string
+          required:
+          - code
+          - status
       required:
       - player_id
       - nickname
       - player_color
       - score
       - rejoined
+      - session
     PlayerItem:
       type: object
       properties:
@@ -1812,6 +1833,7 @@ components:
       - clue_text
       - answer_length
       - solved
+      - solved_by
     Board:
       type: object
       properties:
@@ -1826,6 +1848,9 @@ components:
               type: integer
             solved:
               type: integer
+          required:
+          - total
+          - solved
       required:
       - data
       - meta
@@ -1835,6 +1860,7 @@ components:
         clue_id:
           type: integer
           minimum: 1
+          maximum: 2147483647
         answer:
           type: string
           pattern: ^[A-Za-z]{1,10}$
@@ -1875,7 +1901,9 @@ components:
       required:
       - rank
       - nickname
+      - player_color
       - score
+      - words_solved
     Leaderboard:
       type: object
       properties:
@@ -1890,6 +1918,9 @@ components:
               type: integer
             total:
               type: integer
+          required:
+          - limit
+          - total
       required:
       - data
       - meta
@@ -1912,6 +1943,7 @@ components:
       - nickname
       - score
       - completed
+      - rank
     ResultsGame:
       type: object
       properties:
@@ -1941,8 +1973,14 @@ components:
                 type: string
               score:
                 type: integer
+            required:
+            - rank
+            - school_id
+            - nickname
+            - score
       required:
       - session_code
+      - started_at
       - ended_at
       - players
       - podium
@@ -1991,7 +2029,11 @@ components:
           format: date-time
       required:
       - status
+      - service
+      - version
       - database
+      - uptime_seconds
+      - timestamp
     GameInfo:
       type: object
       properties:
@@ -2014,5 +2056,9 @@ components:
       required:
       - slug
       - name
+      - team
       - developer
+      - description
+      - min_players
+      - max_players
       - version
