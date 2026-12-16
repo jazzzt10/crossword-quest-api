@@ -13,6 +13,15 @@ Swagger UI: [Crossword Quest API docs](https://crossword-quest-belo.onrender.com
 
 This is my own build of my group's game concept. Every commit in this repository was made by me, with Git, on my own computer or in my own Codespace.
 
+## Portfolio documentation
+
+- [Technical specification](docs/technical-spec.md)
+- [Data dictionary](docs/data-dictionary.md)
+- [API reference](docs/api-reference.md)
+- [User guide](docs/user-guide.md)
+- [SE2 handoff](docs/se2-handoff.md)
+- [Changelog](CHANGELOG.md)
+
 ## Tech stack
 
 | Layer | Tool |
@@ -176,6 +185,8 @@ In the order of the migrations:
 | npm run db:seed | Loads the seed data |
 | npm run db:check | Counts the rows in every table |
 | npm run db:reset | Empties the database, rebuilds every table and reloads the seed data |
+| npm run docs:dictionary | Generates the data dictionary from the migrated database and preserves descriptions |
+| npm run docs:api | Generates the API reference from the OpenAPI specification |
 | npm run check | Runs the same automatic check that GitHub runs after every push |
 
 ## How to run the tests
@@ -189,7 +200,7 @@ npm run test:coverage     # every test, and a coverage report
 
 - Unit tests (`tests/unit/`) check one rule at a time. The repositories are replaced with `jest.mock`, so they need no database and run in milliseconds.
 - HTTP tests (`tests/api/`) use supertest: a real request goes through the route, validator, controller, service and repository to the test database.
-- The coverage report shows how much of `src/` the tests ran. At this version: 133 tests, and 96% of the lines ran. Coverage shows what ran, not what is correct.
+- The coverage report shows how much of `src/` the tests ran. The verified run contains 137 tests and reports 97.96% line coverage. Coverage shows what ran, not what is correct.
 
 ## Testing with Postman
 

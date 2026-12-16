@@ -56,6 +56,29 @@ AI tools: I used an AI assistant (Claude) to explain the testing ideas and to he
 
 ## M5 · API documentation and deployment
 
+- Dates worked: Not recorded · Time spent: Not recorded
+- Goal: Make the API contract usable by the frontend team and verify it against the running service.
+- What I built: a 26-operation OpenAPI document, mounted Swagger UI, and API documentation tests. I checked the docs against the request validators and response schemas, then logged in through Swagger and called the protected `GET /auth/me` endpoint.
+- Evidence: `src/docs/openapi.yaml` · `tests/api/docs.api.test.js` · `https://crossword-quest-belo.onrender.com/api/v1/docs/`
+- Result: the docs test passed, Swagger login returned 200, and the protected endpoint returned 200 after Authorize.
+- Changes to my design set: the documented request limits, security requirements, and error responses now match the implemented routes.
+
 ## M6 · The SE1 portfolio and the release
 
+- Dates worked: Not recorded · Time spent: Not recorded
+- Goal: Give the API a portfolio handoff that can be used without relying on the original project kit.
+- What I built: a technical specification, user guide, SE2 handoff, changelog, generated API reference and database dictionary, six implementation-based diagrams, and README links to the portfolio documents. I added `npm run docs:api` and `npm run docs:dictionary` so the generated references can be refreshed.
+- Evidence: `docs/technical-spec.md` · `docs/user-guide.md` · `docs/se2-handoff.md` · `docs/api-reference.md` · `docs/data-dictionary.md` · `docs/diagrams/`
+- Problem I hit: the first diagram exports clipped their labels because the renderer treated font sizes as points rather than pixels.
+- How I solved it: I rendered the text with pixel units, reviewed the PNGs, and corrected the relationships and labels that did not match the implementation.
+- Decision I made and why: I generate the API reference from OpenAPI and the data dictionary from the migrated database, so they follow the source contract and schema. The cost is that regenerating the dictionary requires a reachable, migrated database.
+- Changes to my design set: none; the diagrams document the current migrations and code rather than the earlier group design.
+
 ## M7 · The Test Report
+
+- Dates worked: Not recorded · Time spent: Not recorded
+- Goal: Verify the finished API and portfolio documentation without risking the development database.
+- What I ran: `npm run test:coverage`, `npm run docs:api`, `npm run docs:dictionary`, and `git diff --check`.
+- Result: all 13 Jest suites passed (137 tests); line coverage was 97.96%. The API reference regenerated with 26 operations and the dictionary regenerated with 8 tables. The six required PNG diagrams are present.
+- Problem I avoided: `npm run check` invokes a database-wipe script, so I did not run it against the configured development database.
+- What remains unverified: the combined CI check and its documentation scorecard were not run in this final pass. The Postman collection's latest recorded result remains 178 requests, 357 assertions, and zero failures; it was not rerun here.
