@@ -75,10 +75,13 @@ AI tools: I used an AI assistant (Claude) to explain the testing ideas and to he
 - Changes to my design set: none; the diagrams document the current migrations and code rather than the earlier group design.
 
 ## M7 · The Test Report
-
 - Dates worked: Not recorded · Time spent: Not recorded
-- Goal: Verify the finished API and portfolio documentation without risking the development database.
-- What I ran: `npm run test:coverage`, `npm run docs:api`, `npm run docs:dictionary`, and `git diff --check`.
-- Result: all 13 Jest suites passed (137 tests); line coverage was 97.96%. The API reference regenerated with 26 operations and the dictionary regenerated with 8 tables. The six required PNG diagrams are present.
-- Problem I avoided: `npm run check` invokes a database-wipe script, so I did not run it against the configured development database.
-- What remains unverified: the combined CI check and its documentation scorecard were not run in this final pass. The Postman collection's latest recorded result remains 178 requests, 357 assertions, and zero failures; it was not rerun here.
+- Goal: Record evidence that the API's main rules work, check the deployed service without changing production data, and be clear about what I did not test.
+- What I tested: The unit and HTTP test suites contain 137 tests and report 97.96% line coverage. The Postman collection has 178 requests and 357 assertions; its latest recorded run had zero failures. For the live smoke test, I checked `GET /health` and `GET /game-info`. I also checked public/read-only rejection cases for a missing Hub key, allowed and unlisted CORS origins, malformed JSON, and a changed token.
+- Evidence: `npm test` · `npm run test:coverage` · `postman/crossword-quest-week11.postman_collection.json` · [Technical specification, Quality](technical-spec.md#5-quality)
+- Problem I hit: A CORS request from an unlisted origin still returned HTTP 200, which looked like a failure at first. The requirement is that the response not include `Access-Control-Allow-Origin`, so the HTTP status alone does not show whether a browser may read the response.
+- How I checked it: I inspected the response headers as well as the status. The allowed origin received `Access-Control-Allow-Origin`; the unlisted origin did not. The malformed-JSON request returned `400 INVALID_JSON`, and the changed-token request returned `401 INVALID_TOKEN`, both in the expected error format.
+- Decision I made and why: I kept the live checks read-only and did not use production credentials or a Hub key, create accounts, or play a live game. That avoids changing production data; the trade-off is that the full gameplay and `/results` flow was not verified against production. The Hub-key success case was verified with the automated tests, not with a live key.
+- Changes to my design set: none. This milestone records test evidence and limits; it does not change the API design or behavior.
+- What I would explain to a classmate: Coverage and passing tests are evidence, not proof that every situation works. For CORS, check the response header as well as the status; for production smoke tests, keep the requests read-only unless you have an approved test environment.
+- Evidence gaps: I did not run load or concurrency tests, test an SE2 frontend, repeat the full Postman game flow against production, or capture the requested screenshots.
